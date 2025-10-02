@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sliding Blocks with Friction — IA Toolkit (No Animation)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+        :root{
+            --bg:#0b0f14; --card:#121821; --muted:#8892a6; --ink:#e8eef9; --accent:#8bd1ff;
+            --good:#50d890; --warn:#f5a623; --bad:#ff5c8a;
+        }
+        *{box-sizing:border-box}
+        body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;
+            background:linear-gradient(180deg,#0b0f14,#0e141d);
+            color:var(--ink);}
+        header{padding:24px 28px; display:flex; flex-wrap:wrap; align-items:end; gap:18px;}
+        h1{margin:0;font-weight:800;letter-spacing:0.2px;font-size:24px}
+        .pill{padding:6px 10px;border:1px solid #223044;border-radius:999px;color:var(--muted);font-size:12px}
+        main{padding:18px; max-width:1200px; margin:0 auto}
+        .grid{display:grid;grid-template-columns:1.05fr 2fr;gap:18px}
+        .card{background:var(--card); border:1px solid #1f2a39; border-radius:16px; box-shadow:0 4px 20px rgba(0,0,0,.2)}
+        .card h2{margin:0 0 12px 0; font-size:18px}
+        .pad{padding:16px}
+        .controls{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px}
+        .control{display:flex; flex-direction:column; gap:6px}
+        label{font-size:12px;color:var(--muted)}
+        input, select{padding:10px 12px; background:#0f151e; border:1px solid #273447; color:var(--ink); border-radius:10px}
+        .row{display:flex; flex-wrap:wrap; gap:8px}
+        button{padding:10px 14px; background:linear-gradient(180deg,#1f87ff,#1068d4); border:none; color:white; border-radius:12px; font-weight:600; cursor:pointer}
+        button.secondary{background:#0f151e;border:1px solid #2a384a}
+        .kpis{display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; margin-top:10px}
+        .kpi{padding:12px;border:1px dashed #2a384a;border-radius:12px}
+        .kpi h3{margin:0 0 6px 0; font-size:12px; color:var(--muted)}
+        .kpi p{margin:0;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .plots{display:grid;grid-template-columns:1fr;gap:12px}
+        .plot{height:320px}
+        table{width:100%;border-collapse:collapse; font-size:13px}
+        th, td{padding:8px 10px; border-bottom:1px solid #223044}
+        th{position:sticky; top:0; background:#131b26}
+        .footer{opacity:.8; font-size:12px}
+        .badge{font-size:11px; color:var(--ink); background:#122033; padding:2px 8px; border-radius:999px; border:1px solid #213248}
+    </style>
+</head>
+<body>
+<header>
+    <h1>Sliding Blocks with Friction — IA Toolkit</h1>
+    <span class="pill">No animation · Event‑driven physics · Elastic collisions</span>
+</header>
+<main>
+    <div class="grid">
+        <!-- LEFT: Controls -->
+        <section class="card pad">
+            <h2>Inputs</h2>
+            <div class="controls">
+                <div class="control">
+                    <label>Mass of heavy block, M (kg)</label>
+                    <input id="M" type="number" step="0.001" min="0.001" value="100" />
+                </div>
+                <div class="control">
+                    <label>Mass of light block, m (kg)</label>
+                    <input id="m" type="number" step="0.001" min="0.001" value="1" />
+                </div>
+                <div class="control">
+                    <label>Initial speed of heavy block, V<sub>M</sub> (m/s, +→ left)</label>
+                    <input id="VM" type="number" step="0.001" value="-1" />
+                </div>
+                <div class="control">
+                    <label>Initial speed of light block, V<sub>m</sub> (m/s)</label>
+                    <input id="Vm" type="number" step="0.001" value="0" />
+                </div>
+                <div class="control">
+                    <label>Coefficient of kinetic friction, μ</label>
+                    <input id="mu" type="number" step="0.0001" min="0" value="0.01" />
+                </div>
+                <div class="control">
+                    <label>Gravity, g (m/s²)</label>
+                    <input id="g" type="number" step="0.01" min="0" value="9.81" />
+                </div>
+                <div class="control">
+                    <label>Initial pos. of wall‑side (light) block, x<sub>m0</sub> (m)</label>
+                    <input id="xm0" type="number" step="0.001" min="0.001" value="1" />
+                </div>
+                <div class="control">
+                    <label>Initial gap to heavy block (m) — sets x<sub>M0</sub>=x<sub>m0</sub>+gap</label>
+                    <input id="gap" type="number" step="0.001" min="0.01" value="2" />
+                </div>
+                <div class="control">
+                    <label>Max simulated time (s)</label>
+                    <input id="tmax" type="number" step="0.1" min="0.1" value="120" />
+                </div>
+                <div class="control">
+                    <label>Numerical tolerance (ε, s)</label>
+                    <input id="eps" type="number" step="1e-6" min="1e-9" value="1e-8" />
+                </div>
+            </div>
+            <div class="row" style="margin-top:12px">
+                <button id="run">Run simulation</button>
+                <button class="secondary" id="exportCSV">Export CSV</button>
+                <span class="badge" id="status">ready</span>
+            </div>
+            <div class="kpis">
+                <div class="kpi"><h3>Total collisions</h3><p id="kpi_collisions">–</p></div>
+                <div class="kpi"><h3>Total time (s)</h3><p id="kpi_time">–</p></div>
+                <div class="kpi"><h3>Max |v<sub>M</sub>| (m/s)</h3><p id="kpi_vM">–</p></div>
+                <div class="kpi"><h3>Max |v<sub>m</sub>| (m/s)</h3><p id="kpi_vm">–</p></div>
+            </div>
+            <p class="footer" style="margin-top:10px">Model: 1D, rigid, instantaneous elastic impacts; rigid wall at x=0 (perfectly elastic). Constant kinetic friction μ with acceleration −μg·sign(v) while sliding; no static friction (blocks remain at rest at v=0). Event‑driven integration with exact roots for impacts and stops.
+            </p>
+        </section>
+
+        <!-- RIGHT: Plots and tables -->
+        <section class="card pad">
+            <h2>Plots</h2>
+            <div class="plots">
+                <div id="plot_vt" class="plot"></div>
+                <div id="plot_xt" class="plot"></div>
+                <div id="plot_Et" class="plot"></div>
+                <div id="plot_ct" class="plot"></div>
+                <div id="plot_phase" class="plot"></div>
+            </div>
+        </section>
+    </div>
+
+    <section class="card pad" style="margin-top:16px">
+        <h2>Collision log</h2>
+        <div style="overflow:auto; max-height:360px">
+            <table id="logTable">
+                <thead>
+                <tr>
+                    <th>#</th><th>t (s)</th><th>type</th><th>vM→vM′ (m/s)</th><th>vm→vm′ (m/s)</th><th>xM (m)</th><th>xm (m)</th>
+                </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card pad" style="margin-top:16px">
+        <h2>Notes for IA write‑up</h2>
+        <ul>
+            <li><b>v–t</b>: shows step‑changes at impacts and exponential‑like fade to 0 due to constant deceleration by friction.</li>
+            <li><b>x–t</b>: piecewise‑quadratic trajectories; wall bounce visible at x=0.</li>
+            <li><b>Kinetic energy E(t)</b>: strictly decreases between impacts (friction) and is conserved across the instant of each impact (ideal elastic).</li>
+            <li><b>Cumulative collisions N(t)</b>: stair function; compare to frictionless π‑digits prediction to discuss deviations as μ increases.</li>
+            <li><b>Phase space (vM vs vm)</b>: reflections across lines show elastic‑collision mappings; spiral‑in with friction.</li>
+        </ul>
+    </section>
+</main>
+
+<script>
+    // ---------- Utilities ----------
+    const sgn = x => (x>0)-(x<0);
+    const nearlyZero = (x, eps) => Math.abs(x) < eps;
+    function quadRoots(a,b,c){
+        if (Math.abs(a) < 1e-18){ if (Math.abs(b)<1e-18) return []; return [-c/b]; }
+        const D = b*b - 4*a*c; if (D < 0) return []; const sD = Math.sqrt(Math.max(0,D));
+        return [(-b - sD)/(2*a), (-b + sD)/(2*a)];
+    }
+    function smallestPositive(arr, eps){
+        let t = Infinity; for(const v of arr){ if (v > eps && v < t) t = v; } return isFinite(t)?t:null;
+    }
+
+    // ---------- Physics core (event-driven) ----------
+    function simulate(params){
+        const {M,m,VM,Vm,mu,g,xm0,gap,tmax,eps} = params;
+        let t=0;
+        let xM = xm0 + gap;
+        let xm = xm0;
+        let vM = VM; let vm = Vm;
+        const aMag = mu*g; // magnitude of deceleration
+
+        const timeSeries = [{t, xM, xm, vM, vm, EM:0.5*M*vM*vM, Em:0.5*m*vm*vm, E:0.5*M*vM*vM+0.5*m*vm*vm, N:0}];
+        const log = [];
+        let N=0;
+        let maxAbsVM = Math.abs(vM), maxAbsvm = Math.abs(vm);
+
+        const MAX_EVENTS = 20000; // safety
+
+        for (let iter=0; iter<MAX_EVENTS; iter++){
+            // accelerations (piecewise constant)
+            const aM = nearlyZero(vM, eps) ? 0 : -aMag*sgn(vM);
+            const am = nearlyZero(vm, eps) ? 0 : -aMag*sgn(vm);
+
+            // candidate: block-block collision => solve xM(t+dt) == xm(t+dt)
+            // Δx + Δv*dt + 0.5*Δa*dt^2 = 0
+            const dx = xM - xm;
+            const dv = vM - vm;
+            const da = aM - am;
+            let t_col = null;
+            if (dv < -eps) { // heavy is closing in on light (vM < vm)
+                const rootsPair = quadRoots(0.5*da, dv, dx);
+                t_col = smallestPositive(rootsPair, eps);
+            }
+
+            // candidate: light block with wall at x=0
+            let t_wall = null;
+            if (vm < -eps) {
+                const rootsWall = quadRoots(0.5*am, vm, xm);
+                t_wall = smallestPositive(rootsWall, eps);
+            }
+
+            // candidate: either block comes to rest before any collision
+            const t_stopM = nearlyZero(vM, eps)? null : Math.abs(vM)/aMag;
+            const t_stopm = nearlyZero(vm, eps)? null : Math.abs(vm)/aMag;
+
+            // choose next event time > 0 and minimal among valid
+            let candidates = [];
+            if (t_col !== null) candidates.push({type:'MM', dt:t_col});
+            if (t_wall !== null) candidates.push({type:'W', dt:t_wall});
+            if (t_stopM !== null) candidates.push({type:'SM', dt:t_stopM});
+            if (t_stopm !== null) candidates.push({type:'Sm', dt:t_stopm});
+            // filter by tmax horizon
+            candidates = candidates.filter(c => t + c.dt <= tmax + eps);
+            if (candidates.length === 0) break;
+            candidates.sort((a,b)=>a.dt-b.dt);
+            let next = candidates[0];
+
+            // Advance to next.dt
+            const dt = next.dt;
+            const advance = (x,v,a,dt)=>({x: x + v*dt + 0.5*a*dt*dt, v: v + a*dt});
+            const sM = advance(xM,vM,aM,dt);
+            const sm = advance(xm,vm,am,dt);
+            xM = sM.x; vM = sM.v; xm = sm.x; vm = sm.v; t += dt;
+
+            // Clamp tiny velocities to zero at stopping events
+            if (next.type==='SM' && Math.abs(vM) <= aMag*dt + eps) vM = 0;
+            if (next.type==='Sm' && Math.abs(vm) <= aMag*dt + eps) vm = 0;
+
+            // Resolve impact if the chosen event is actually a collision (block or wall)
+            if (next.type==='MM' || next.type==='W'){
+                if (next.type==='MM'){
+                    // elastic 1D two-body formulas
+                    const vM_old = vM, vm_old = vm;
+                    const vM_new = ((M - m)/(M + m))*vM_old + (2*m/(M + m))*vm_old;
+                    const vm_new = (2*M/(M + m))*vM_old + ((m - M)/(M + m))*vm_old;
+                    vM = vM_new; vm = vm_new;
+                    N += 1;
+                    log.push({n:N, t:+t.toFixed(9), type:'block–block', vM0:vM_old, vM1:vM, vm0:vm_old, vm1:vm, xM, xm});
+                } else if (next.type==='W'){
+                    const vm_old = vm; vm = -vm; N += 1;
+                    log.push({n:N, t:+t.toFixed(9), type:'light–wall', vM0:vM, vM1:vM, vm0:vm_old, vm1:vm, xM, xm});
+                }
+            }
+
+            maxAbsVM = Math.max(maxAbsVM, Math.abs(vM));
+            maxAbsvm = Math.max(maxAbsvm, Math.abs(vm));
+
+            // Save a time-slice at event boundaries
+            const EM = 0.5*M*vM*vM, Em = 0.5*m*vm*vm;
+            timeSeries.push({t, xM, xm, vM, vm, EM, Em, E:EM+Em, N});
+
+            // termination: both velocities are ~0 and no more wall hits possible
+            const moving = !(nearlyZero(vM, eps) && nearlyZero(vm, eps));
+            if (!moving) break;
+        }
+
+        return {timeSeries, log, maxAbsVM, maxAbsvm, tEnd: t, N};
+    }
+
+    // ---------- UI Wiring ----------
+    function getParams(){
+        return {
+            M: +document.getElementById('M').value,
+            m: +document.getElementById('m').value,
+            VM: +document.getElementById('VM').value,
+            Vm: +document.getElementById('Vm').value,
+            mu: +document.getElementById('mu').value,
+            g: +document.getElementById('g').value,
+            xm0: +document.getElementById('xm0').value,
+            gap: +document.getElementById('gap').value,
+            tmax: +document.getElementById('tmax').value,
+            eps: +document.getElementById('eps').value,
+        };
+    }
+
+    function renderAll(out){
+        const {timeSeries, log, maxAbsVM, maxAbsvm, tEnd, N} = out;
+
+        // KPIs
+        document.getElementById('kpi_collisions').textContent = N.toString();
+        document.getElementById('kpi_time').textContent = tEnd.toFixed(6);
+        document.getElementById('kpi_vM').textContent = maxAbsVM.toFixed(6);
+        document.getElementById('kpi_vM').title = maxAbsVM.toString();
+        document.getElementById('kpi_vm').textContent = maxAbsvm.toFixed(6);
+        document.getElementById('kpi_vm').title = maxAbsvm.toString();
+
+        // Prepare series
+        const t = timeSeries.map(r=>r.t);
+        const vM = timeSeries.map(r=>r.vM);
+        const vm = timeSeries.map(r=>r.vm);
+        const xM = timeSeries.map(r=>r.xM);
+        const xm = timeSeries.map(r=>r.xm);
+        const E  = timeSeries.map(r=>r.E);
+        const Nstair = timeSeries.map(r=>r.N);
+
+        const PLOT_OPTS = {margin:{l:50,r:10,t:10,b:40}, paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'#0f151e', font:{color:'#e8eef9'}};
+
+        Plotly.newPlot('plot_vt', [
+            {x:t,y:vM,name:'v_M',mode:'lines'},
+            {x:t,y:vm,name:'v_m',mode:'lines'}
+        ], {...PLOT_OPTS, yaxis:{title:'velocity (m/s)'}, xaxis:{title:'time (s)'}}, {displayModeBar:false});
+
+        Plotly.newPlot('plot_xt', [
+            {x:t,y:xM,name:'x_M',mode:'lines'},
+            {x:t,y:xm,name:'x_m',mode:'lines'},
+            {x:[t[0], t[t.length-1]], y:[0,0], name:'wall (x=0)', mode:'lines', line:{dash:'dot'}}
+        ], {...PLOT_OPTS, yaxis:{title:'position (m)'}, xaxis:{title:'time (s)'}}, {displayModeBar:false});
+
+        Plotly.newPlot('plot_Et', [
+            {x:t,y:E, name:'E_kinetic', mode:'lines'}
+        ], {...PLOT_OPTS, yaxis:{title:'energy (J)'}, xaxis:{title:'time (s)'}}, {displayModeBar:false});
+
+        Plotly.newPlot('plot_ct', [
+            {x:t, y:Nstair, name:'N(t)', mode:'lines'}
+        ], {...PLOT_OPTS, yaxis:{title:'cumulative collisions'}, xaxis:{title:'time (s)'}}, {displayModeBar:false});
+
+        Plotly.newPlot('plot_phase', [
+            {x:vM, y:vm, name:'phase (vM vs vm)', mode:'lines+markers', marker:{size:4}}
+        ], {...PLOT_OPTS, xaxis:{title:'v_M (m/s)'}, yaxis:{title:'v_m (m/s)'}}, {displayModeBar:false});
+
+        // Log table
+        const tbody = document.querySelector('#logTable tbody');
+        tbody.innerHTML = '';
+        for(const row of log){
+            const tr = document.createElement('tr');
+            const cells = [row.n, row.t.toFixed(6), row.type,
+                `${row.vM0.toFixed(6)} → ${row.vM1.toFixed(6)}`,
+                `${row.vm0.toFixed(6)} → ${row.vm1.toFixed(6)}`,
+                row.xM.toFixed(6), row.xm.toFixed(6)];
+            for(const c of cells){ const td=document.createElement('td'); td.textContent=c; tr.appendChild(td);} tbody.appendChild(tr);
+        }
+    }
+
+    function exportCSV(out){
+        const {timeSeries, log} = out;
+        let csv = 't,xM,xm,vM,vm,EM,Em,E,N\n';
+        for(const r of timeSeries){ csv += `${r.t},${r.xM},${r.xm},${r.vM},${r.vm},${r.EM},${r.Em},${r.E},${r.N}\n`; }
+        csv += '\n# collision log\n';
+        csv += 'n,t,type,vM0,vM1,vm0,vm1,xM,xm\n';
+        for(const L of log){ csv += `${L.n},${L.t},${L.type},${L.vM0},${L.vM1},${L.vm0},${L.vm1},${L.xM},${L.xm}\n`; }
+        const blob = new Blob([csv], {type:'text/csv'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href=url; a.download='ia_blocks_friction.csv'; a.click(); URL.revokeObjectURL(url);
+    }
+
+    let lastOut = null;
+    document.getElementById('run').addEventListener('click', ()=>{
+        document.getElementById('status').textContent = 'running…';
+        try{
+            const out = simulate(getParams());
+            lastOut = out; renderAll(out);
+            document.getElementById('status').textContent = 'done';
+        }catch(e){
+            console.error(e);
+            document.getElementById('status').textContent = 'error: ' + e.message;
+        }
+    });
+    document.getElementById('exportCSV').addEventListener('click', ()=>{
+        if (lastOut) exportCSV(lastOut);
+    });
+
+    // First render
+    (function init(){
+        const out = simulate(getParams()); lastOut = out; renderAll(out);
+    })();
+</script>
+</body>
+</html>
